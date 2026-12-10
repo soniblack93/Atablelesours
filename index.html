@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B7A63">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="À table les ours">
+<meta name="description" content="Trouvez en quelques secondes un endroit où manger autour de vous.">
+<title>À table les ours</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B7A63'/%3E%3Cpath d='M32 12c-8.3 0-15 6.5-15 14.600C17 38 32 52 32 52s15-14 15-25.400C47 18.500 40.300 12 32 12z' fill='%23fff'/%3E%3Ccircle cx='32' cy='26.500' r='6' fill='%230B7A63'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout : une colonne mobile, barre de filtres collante, cartes à plat séparées par des filets. */
+:root{
+  --bg:#F2F6F4; --surface:#FFFFFF; --ink:#13201B; --muted:#58695F; --line:#D8E2DD;
+  --accent:#0B7A63; --accent-ink:#FFFFFF; --accent-soft:#DDF1EA; --warn:#B3401F;
+  --font-body:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-display:"Space Grotesk","Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0E1613; --surface:#16221D; --ink:#E7F0EC; --muted:#97AAA1; --line:#26362F;
+    --accent:#3CCB9B; --accent-ink:#07251C; --accent-soft:#1B3A2F; --warn:#FF9B7A;
+    color-scheme:dark;
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font:16px/1.45 var(--font-body);
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:max(24px,env(safe-area-inset-bottom,0px));
+}
+body::before{
+  content:""; position:fixed; inset:0 0 auto; height:env(safe-area-inset-top,0px);
+  background:var(--bg); z-index:20;
+}
+.wrap{
+  max-width:640px; margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+header.top{padding-block:20px 8px}
+h1{
+  margin:0; font:700 1.6rem/1.1 var(--font-display); letter-spacing:-.01em;
+  display:flex; align-items:center; gap:10px;
+}
+h1 svg{width:26px;height:26px;flex:none}
+#status{margin:6px 0 0; color:var(--muted); font-size:.95rem; min-height:1.4em}
+.locate{display:flex; flex-direction:column; gap:10px; padding-block:12px 14px}
+button{font:inherit; color:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--accent); outline-offset:2px}
+.primary{
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  min-height:52px; border:0; border-radius:999px; padding:0 20px;
+  background:var(--accent); color:var(--accent-ink); font-weight:600; font-size:1.05rem;
+}
+.primary svg{width:20px;height:20px}
+.primary[disabled]{opacity:.65; cursor:progress}
+.search{display:flex; gap:8px}
+.search input{
+  flex:1; min-width:0; min-height:46px; padding:0 14px; font:inherit; color:var(--ink);
+  background:var(--surface); border:1px solid var(--line); border-radius:10px;
+}
+.search input::placeholder{color:var(--muted)}
+.search button{
+  min-height:46px; padding:0 16px; border-radius:10px; font-weight:600;
+  background:var(--surface); border:1px solid var(--line);
+}
+.bar{
+  position:sticky; top:env(safe-area-inset-top,0px); z-index:10;
+  background:var(--bg); border-bottom:1px solid var(--line);
+  padding-block:10px; display:flex; flex-direction:column; gap:8px;
+}
+.chips{display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:none; min-height:38px; padding:0 14px; border-radius:999px;
+  background:var(--surface); border:1px solid var(--line); font-size:.92rem; font-weight:500;
+}
+.chip[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+.chip.label{background:none;border:0;padding:0 4px 0 0;color:var(--muted);display:flex;align-items:center;cursor:default;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em}
+#summary{margin:14px 0 6px; font-size:.9rem; color:var(--muted)}
+ul#list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column}
+.card{
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px;
+  padding:14px 0; border-bottom:1px solid var(--line);
+}
+.card h3{margin:0; font:600 1.08rem/1.25 var(--font-display); overflow-wrap:anywhere}
+.meta{margin:2px 0 0; color:var(--muted); font-size:.9rem; overflow-wrap:anywhere}
+.small{margin:2px 0 0; font-size:.85rem; color:var(--muted); overflow-wrap:anywhere}
+.dist{text-align:right; white-space:nowrap}
+.dist strong{display:block; font:700 1.15rem/1.1 var(--font-display); font-variant-numeric:tabular-nums}
+.dist span{display:block; font-size:.8rem; color:var(--muted); margin-top:2px}
+.dist .dir{font-size:1.1rem; color:var(--accent); line-height:1}
+.actions{grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+.act{
+  display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border-radius:999px;
+  text-decoration:none; font-weight:600; font-size:.92rem;
+  background:var(--accent-soft); color:var(--ink); border:1px solid transparent;
+}
+.act.go{background:var(--accent); color:var(--accent-ink)}
+.act.fav{background:var(--surface); border-color:var(--line)}
+.act.fav[aria-pressed="true"]{border-color:var(--accent); color:var(--accent)}
+.state{padding:28px 0; text-align:left}
+.state p{margin:0 0 12px}
+.state .err{color:var(--warn)}
+.state button{
+  min-height:44px; padding:0 18px; border-radius:999px; font-weight:600;
+  background:var(--surface); border:1px solid var(--line);
+}
+.skel{height:84px; margin:14px 0; border-radius:10px; background:linear-gradient(90deg,var(--line),var(--surface),var(--line)); background-size:200% 100%; animation:sh 1.4s linear infinite}
+@keyframes sh{to{background-position:-200% 0}}
+.cookform{display:flex; flex-direction:column; gap:12px}
+.field{display:flex; flex-direction:column; gap:4px}
+.field label{font-size:.85rem; font-weight:600}
+.field input,.field textarea{
+  min-width:0; padding:10px 12px; font:inherit; color:var(--ink);
+  background:var(--surface); border:1px solid var(--line); border-radius:10px;
+}
+.field textarea{resize:vertical}
+.check{display:flex; gap:10px; align-items:flex-start; font-size:.88rem}
+.check input{margin-top:3px; width:20px; height:20px; flex:none; accent-color:var(--accent)}
+.state .small.err,.small.err{color:var(--warn)}
+footer{padding-block:20px 0; font-size:.78rem; color:var(--muted)}
+footer a{color:inherit}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="var(--accent)"/><path d="M32 12c-8.300 0-15 6.500-15 14.600C17 38 32 52 32 52s15-14 15-25.400C47 18.500 40.300 12 32 12z" fill="var(--accent-ink)"/><circle cx="32" cy="26.500" r="6" fill="var(--accent)"/></svg>
+      À table les ours
+    </h1>
+    <p id="status" role="status" aria-live="polite">Où mangez-vous aujourd'hui ?</p>
+  </header>
+
+  <section class="locate" aria-label="Position">
+    <button id="locate" class="primary" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.500" fill="currentColor" stroke="none"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg>
+      <span id="locateLabel">Autour de moi</span>
+    </button>
+    <form class="search" id="searchForm" autocomplete="off">
+      <input id="q" type="search" placeholder="Ou une ville, une adresse" aria-label="Ville ou adresse" enterkeyhint="search">
+      <button type="submit">Chercher</button>
+    </form>
+  </section>
+</div>
+
+<div class="bar">
+  <div class="wrap" style="display:flex;flex-direction:column;gap:8px">
+    <div class="chips" id="radiusChips" role="group" aria-label="Distance">
+      <span class="chip label">Rayon</span>
+    </div>
+    <div class="chips" id="kindChips" role="group" aria-label="Type de lieu">
+      <span class="chip label">Type</span>
+    </div>
+  </div>
+</div>
+
+<main class="wrap" aria-live="polite">
+  <p id="summary"></p>
+  <ul id="list"></ul>
+  <noscript><p>Cette application a besoin de JavaScript.</p></noscript>
+  <footer>Données © contributeurs <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Les horaires et numéros viennent de la communauté et peuvent être incomplets.</footer>
+</main>
+
+<script>
+(function () {
+  'use strict';
+
+  var ENDPOINTS = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter'
+  ];
+  var RADII = [[300, '300 m'], [500, '500 m'], [1000, '1 km'], [2000, '2 km']];
+  var KINDS = [['all', 'Tous'], ['restaurant', 'Restaurants'], ['fast_food', 'Fast-food'], ['food_truck', 'Food trucks'], ['cafe', 'Cafés'], ['cook', 'Cuisiniers maison'], ['fav', 'Favoris']];
+  var KIND_LABEL = { restaurant: 'Restaurant', fast_food: 'Fast-food', cafe: 'Café', food_truck: 'Food truck' };
+  // Base de données des cuisiniers amateurs (Supabase). Laisser vide tant qu'elle n'est pas créée.
+  // Voir supabase-setup.sql : renseignez l'URL du projet et la clé publique "anon".
+  var COOKS = { url: '', key: '' };
+  var CUISINE = {
+    pizza: 'Pizza', italian: 'Italien', french: 'Français', burger: 'Burgers', kebab: 'Kebab',
+    chinese: 'Chinois', japanese: 'Japonais', sushi: 'Sushi', indian: 'Indien', thai: 'Thaï',
+    vietnamese: 'Vietnamien', lebanese: 'Libanais', mexican: 'Mexicain', sandwich: 'Sandwichs',
+    coffee_shop: 'Café', regional: 'Régional', seafood: 'Poissons', steak_house: 'Grillades',
+    crepe: 'Crêperie', asian: 'Asiatique', moroccan: 'Marocain', turkish: 'Turc', greek: 'Grec',
+    spanish: 'Espagnol', american: 'Américain', salad: 'Salades', vegetarian: 'Végétarien',
+    vegan: 'Végan', tapas: 'Tapas', chicken: 'Poulet', korean: 'Coréen', african: 'Africain',
+    bakery: 'Boulangerie', ice_cream: 'Glaces', brasserie: 'Brasserie', fish: 'Poissons'
+  };
+  var ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+  var CARDINAL = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+
+  var state = {
+    pos: null, label: '', radius: 500, kind: 'all',
+    items: [], favs: loadFavs(), phase: 'idle', error: '',
+    cooks: [], cooksPhase: 'idle', showCookForm: false, cookMsg: ''
+  };
+  var cache = {};
+  var cooksSeq = 0;
+  var currentAbort = null;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var elStatus = $('status'), elList = $('list'), elSummary = $('summary');
+  var btnLocate = $('locate'), elLocateLabel = $('locateLabel');
+
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === 'class') el.className = attrs[k];
+      else if (k === 'text') el.textContent = attrs[k];
+      else el.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) el.appendChild(c); });
+    return el;
+  }
+
+  /* ---------- favoris ---------- */
+  function loadFavs() {
+    try { return JSON.parse(localStorage.getItem('tp-favs') || '{}') || {}; } catch (e) { return {}; }
+  }
+  function saveFavs() {
+    try { localStorage.setItem('tp-favs', JSON.stringify(state.favs)); } catch (e) { /* stockage indisponible */ }
+  }
+
+  /* ---------- calculs ---------- */
+  function toRad(d) { return d * Math.PI / 180; }
+  function distance(lat1, lon1, lat2, lon2) {
+    var R = 6371000, dLat = toRad(lat2 - lat1), dLon = toRad(lon2 - lon1);
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+  function bearing(lat1, lon1, lat2, lon2) {
+    var y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
+    var x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+      Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
+    return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+  }
+  function fmtDist(m) {
+    if (m < 1000) return (Math.max(10, Math.round(m / 10) * 10)) + ' m';
+    return (m / 1000).toFixed(1).replace('.', ',') + ' km';
+  }
+  function fmtWalk(m) {
+    var min = Math.max(1, Math.round(m / 80));
+    if (min >= 90) return '';
+    return min + ' min à pied';
+  }
+  function fmtRadius(m) { return m < 1000 ? m + ' m' : (m / 1000) + ' km'; }
+  function cuisineLabel(raw) {
+    if (!raw) return '';
+    return raw.split(';').slice(0, 2).map(function (c) {
+      c = c.trim().toLowerCase();
+      if (CUISINE[c]) return CUISINE[c];
+      c = c.replace(/_/g, ' ');
+      return c.charAt(0).toUpperCase() + c.slice(1);
+    }).join(', ');
+  }
+  function address(t) {
+    var street = [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ');
+    var city = [t['addr:postcode'], t['addr:city']].filter(Boolean).join(' ');
+    return [street, city].filter(Boolean).join(', ');
+  }
+
+  /* ---------- réseau ---------- */
+  function fetchWithTimeout(url, opts, ms, outerSignal) {
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, ms);
+    if (outerSignal) outerSignal.addEventListener('abort', function () { ctrl.abort(); });
+    opts.signal = ctrl.signal;
+    return fetch(url, opts).then(function (r) { clearTimeout(timer); return r; },
+      function (e) { clearTimeout(timer); throw e; });
+  }
+
+  function queryPlaces(lat, lon, radius, signal) {
+    var q = '[out:json][timeout:25];nwr["amenity"~"^(restaurant|fast_food|cafe|food_truck)$"]["name"](around:' +
+      radius + ',' + lat + ',' + lon + ');out center tags 250;';
+    var body = 'data=' + encodeURIComponent(q);
+    var i = 0;
+    function attempt() {
+      return fetchWithTimeout(ENDPOINTS[i], {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body
+      }, 28000, signal).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      }).catch(function (e) {
+        if (signal && signal.aborted) throw e;
+        i += 1;
+        if (i < ENDPOINTS.length) return attempt();
+        throw e;
+      });
+    }
+    return attempt();
+  }
+
+  function parse(data, lat, lon) {
+    var seen = {}, out = [];
+    (data.elements || []).forEach(function (e) {
+      var t = e.tags || {};
+      var plat = e.lat != null ? e.lat : (e.center && e.center.lat);
+      var plon = e.lon != null ? e.lon : (e.center && e.center.lon);
+      if (!t.name || plat == null || plon == null) return;
+      var key = e.type + e.id;
+      if (seen[key]) return;
+      seen[key] = true;
+      var d = distance(lat, lon, plat, plon);
+      out.push({
+        id: key, name: t.name, kind: (t.amenity === 'food_truck' || t.mobile === 'yes') ? 'food_truck' : t.amenity,
+        cuisine: cuisineLabel(t.cuisine),
+        lat: plat, lon: plon, dist: d, bearing: bearing(lat, lon, plat, plon),
+        hours: t.opening_hours || '', phone: t.phone || t['contact:phone'] || '',
+        addr: address(t)
+      });
+    });
+    out.sort(function (a, b) { return a.dist - b.dist; });
+    return out;
+  }
+
+  function load() {
+    if (!state.pos) return;
+    loadCooks();
+    if (currentAbort) currentAbort.abort();
+    currentAbort = new AbortController();
+    var signal = currentAbort.signal;
+    var p = state.pos;
+    var key = p.lat.toFixed(3) + ',' + p.lon.toFixed(3) + ',' + state.radius;
+    if (cache[key]) { state.items = cache[key]; state.phase = 'ready'; render(); return; }
+    state.phase = 'loading'; render();
+    queryPlaces(p.lat, p.lon, state.radius, signal).then(function (data) {
+      var items = parse(data, p.lat, p.lon);
+      cache[key] = items;
+      state.items = items; state.phase = 'ready'; render();
+    }).catch(function (e) {
+      if (signal.aborted && currentAbort && currentAbort.signal !== signal) return;
+      state.phase = 'error';
+      state.error = 'Impossible de charger les adresses. Vérifiez votre connexion et réessayez.';
+      render();
+    });
+  }
+
+  /* ---------- localisation ---------- */
+  function locate() {
+    if (!navigator.geolocation) {
+      state.phase = 'error';
+      state.error = 'Votre navigateur ne sait pas vous localiser. Saisissez une ville ou une adresse.';
+      render(); return;
+    }
+    state.phase = 'locating'; render();
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      state.pos = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      state.label = 'votre position';
+      load();
+    }, function (err) {
+      state.phase = 'error';
+      if (err && err.code === 1) {
+        state.error = 'L’accès à votre position est refusé. Autorisez-le dans les réglages du navigateur, ou saisissez une ville ou une adresse.';
+      } else if (err && err.code === 3) {
+        state.error = 'La localisation prend trop de temps. Réessayez, ou saisissez une adresse.';
+      } else {
+        state.error = 'Position introuvable. Réessayez, ou saisissez une adresse.';
+      }
+      render();
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  }
+
+  function searchAddress(q) {
+    q = q.trim();
+    if (!q) return;
+    state.phase = 'locating'; render();
+    var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=fr&q=' + encodeURIComponent(q);
+    fetchWithTimeout(url, { headers: { 'Accept': 'application/json' } }, 15000).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (res) {
+      if (!res || !res.length) {
+        state.phase = 'error';
+        state.error = 'Aucun lieu trouvé pour « ' + q + ' ». Essayez avec une ville ou une adresse plus précise.';
+        render(); return;
+      }
+      state.pos = { lat: parseFloat(res[0].lat), lon: parseFloat(res[0].lon) };
+      state.label = String(res[0].display_name || q).split(',').slice(0, 2).join(',').trim();
+      load();
+    }).catch(function () {
+      state.phase = 'error';
+      state.error = 'La recherche d’adresse a échoué. Vérifiez votre connexion et réessayez.';
+      render();
+    });
+  }
+
+  /* ---------- affichage ---------- */
+  function mapsUrl(it) {
+    return 'https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=' + it.lat + ',' + it.lon;
+  }
+
+  function card(it) {
+    var li = h('li', { 'class': 'card' });
+    var main = h('div', { style: 'min-width:0' });
+    main.appendChild(h('h3', { text: it.name }));
+    var meta = [KIND_LABEL[it.kind] || 'Restaurant', it.cuisine].filter(Boolean).join(' · ');
+    main.appendChild(h('p', { 'class': 'meta', text: meta }));
+    if (it.addr) main.appendChild(h('p', { 'class': 'small', text: it.addr }));
+    if (it.hours) main.appendChild(h('p', { 'class': 'small', text: 'Horaires : ' + it.hours }));
+    li.appendChild(main);
+
+    var idx = Math.round(it.bearing / 45) % 8;
+    var dist = h('div', { 'class': 'dist' }, [
+      h('strong', { text: fmtDist(it.dist) }),
+      h('span', { text: fmtWalk(it.dist) }),
+      h('span', { 'class': 'dir', text: ARROWS[idx], 'aria-label': 'direction ' + CARDINAL[idx], role: 'img' })
+    ]);
+    li.appendChild(dist);
+
+    var actions = h('div', { 'class': 'actions' });
+    actions.appendChild(h('a', { 'class': 'act go', href: mapsUrl(it), target: '_blank', rel: 'noopener', text: 'Itinéraire' }));
+    var tel = it.phone.replace(/[^+\d]/g, '');
+    if (tel) actions.appendChild(h('a', { 'class': 'act', href: 'tel:' + tel, text: 'Appeler' }));
+    var isFav = !!state.favs[it.id];
+    var fav = h('button', { 'class': 'act fav', type: 'button', 'aria-pressed': String(isFav), text: isFav ? '★ Favori' : '☆ Favori' });
+    fav.addEventListener('click', function () {
+      if (state.favs[it.id]) delete state.favs[it.id];
+      else state.favs[it.id] = { name: it.name, lat: it.lat, lon: it.lon, kind: it.kind, cuisine: it.cuisine, addr: it.addr, hours: it.hours, phone: it.phone };
+      saveFavs();
+      render();
+    });
+    actions.appendChild(fav);
+    li.appendChild(actions);
+    return li;
+  }
+
+  function favItems() {
+    var p = state.pos;
+    return Object.keys(state.favs).map(function (id) {
+      var f = state.favs[id];
+      return {
+        id: id, name: f.name, kind: f.kind, cuisine: f.cuisine || '', lat: f.lat, lon: f.lon,
+        addr: f.addr || '', hours: f.hours || '', phone: f.phone || '',
+        dist: p ? distance(p.lat, p.lon, f.lat, f.lon) : 0,
+        bearing: p ? bearing(p.lat, p.lon, f.lat, f.lon) : 0
+      };
+    }).sort(function (a, b) { return a.dist - b.dist; });
+  }
+
+  function stateBox(children) { return h('li', { 'class': 'state' }, children); }
+
+  function render() {
+    var phase = state.phase;
+    btnLocate.disabled = (phase === 'locating');
+    elLocateLabel.textContent = phase === 'locating' ? 'Localisation en cours…' : (state.pos ? 'Actualiser ma position' : 'Autour de moi');
+
+    if (phase === 'locating') elStatus.textContent = 'Recherche de votre position…';
+    else if (phase === 'loading') elStatus.textContent = 'Recherche des adresses autour de ' + (state.label || 'vous') + '…';
+    else if (state.pos) elStatus.textContent = 'Autour de ' + state.label;
+    else elStatus.textContent = 'Où mangez-vous aujourd’hui ?';
+
+    document.querySelectorAll('#radiusChips .chip[data-r]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(Number(b.getAttribute('data-r')) === state.radius));
+    });
+    document.querySelectorAll('#kindChips .chip[data-k]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === state.kind));
+    });
+
+    elList.textContent = '';
+    elSummary.textContent = '';
+
+    if (state.kind === 'cook') { renderCooks(); return; }
+
+    if (state.kind === 'fav') {
+      var favs = favItems();
+      if (!favs.length) {
+        elList.appendChild(stateBox([h('p', { text: 'Aucun favori pour l’instant. Touchez ☆ Favori sur une adresse pour la retrouver ici.' })]));
+        return;
+      }
+      elSummary.textContent = favs.length + (favs.length > 1 ? ' favoris' : ' favori');
+      favs.forEach(function (it) { elList.appendChild(card(it)); });
+      return;
+    }
+
+    if (phase === 'idle') {
+      elList.appendChild(stateBox([
+        h('p', { text: 'Touchez « Autour de moi » pour voir les restaurants, fast-foods et cafés à pied.' }),
+        h('p', { 'class': 'small', text: 'Votre position reste sur votre téléphone. Elle sert uniquement à interroger la carte OpenStreetMap.' })
+      ]));
+      return;
+    }
+    if (phase === 'locating' || phase === 'loading') {
+      for (var s = 0; s < 4; s++) elList.appendChild(h('li', { 'class': 'skel', 'aria-hidden': 'true' }));
+      return;
+    }
+    if (phase === 'error') {
+      var retry = h('button', { type: 'button', text: 'Réessayer' });
+      retry.addEventListener('click', function () { state.pos ? load() : locate(); });
+      elList.appendChild(stateBox([h('p', { 'class': 'err', text: state.error }), retry]));
+      return;
+    }
+
+    var items = state.items.filter(function (it) { return state.kind === 'all' || it.kind === state.kind; });
+    if (!items.length) {
+      var kids = [h('p', { text: 'Rien à moins de ' + fmtRadius(state.radius) + (state.kind === 'all' ? '' : ' pour ce type de lieu') + '.' })];
+      if (state.kind === 'food_truck') kids.push(h('p', { 'class': 'small', text: 'Les food trucks se déplacent : seuls ceux déjà ajoutés à OpenStreetMap apparaissent ici.' }));
+      var next = null;
+      for (var r = 0; r < RADII.length; r++) if (RADII[r][0] > state.radius) { next = RADII[r][0]; break; }
+      if (next) {
+        var more = h('button', { type: 'button', text: 'Élargir à ' + fmtRadius(next) });
+        more.addEventListener('click', function () { state.radius = next; load(); });
+        kids.push(more);
+      }
+      elList.appendChild(stateBox(kids));
+      return;
+    }
+    elSummary.textContent = items.length + (items.length > 1 ? ' adresses' : ' adresse') + ' dans un rayon de ' + fmtRadius(state.radius) + ', de la plus proche à la plus éloignée';
+    items.forEach(function (it) { elList.appendChild(card(it)); });
+  }
+
+  /* ---------- cuisiniers maison ---------- */
+  var PHONE_RE = /^[+\d][\d\s.\-()]{5,}$/;
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  function cooksReady() { return !!(COOKS.url && COOKS.key); }
+  function cooksBase() { return COOKS.url.replace(/\/+$/, '') + '/rest/v1/cooks'; }
+  function cookHeaders(extra) {
+    var hd = { apikey: COOKS.key, Authorization: 'Bearer ' + COOKS.key };
+    Object.keys(extra || {}).forEach(function (k) { hd[k] = extra[k]; });
+    return hd;
+  }
+  // Position arrondie à environ 500 m : on ne publie jamais l'adresse exacte d'un particulier.
+  function roundGrid(v) { return Number((Math.round(v / 0.005) * 0.005).toFixed(3)); }
+
+  function loadCooks() {
+    if (!cooksReady() || !state.pos) return;
+    var p = state.pos, r = state.radius;
+    var dLat = r / 111320, dLon = r / (111320 * Math.cos(toRad(p.lat)));
+    var seq = ++cooksSeq;
+    state.cooksPhase = 'loading';
+    var url = cooksBase() + '?select=id,pseudo,dishes,about,slots,contact,lat,lon&approved=eq.true&limit=100' +
+      '&lat=gte.' + (p.lat - dLat) + '&lat=lte.' + (p.lat + dLat) +
+      '&lon=gte.' + (p.lon - dLon) + '&lon=lte.' + (p.lon + dLon);
+    fetchWithTimeout(url, { headers: cookHeaders() }, 15000).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (rows) {
+      if (seq !== cooksSeq) return;
+      state.cooks = (rows || []).map(function (c) {
+        return {
+          id: c.id, pseudo: c.pseudo, dishes: c.dishes, about: c.about || '', slots: c.slots || '',
+          contact: c.contact || '', dist: distance(p.lat, p.lon, c.lat, c.lon)
+        };
+      }).filter(function (c) { return c.dist <= r; }).sort(function (a, b) { return a.dist - b.dist; });
+      state.cooksPhase = 'ready';
+      if (state.kind === 'cook' && !state.showCookForm) render();
+    }).catch(function () {
+      if (seq !== cooksSeq) return;
+      state.cooksPhase = 'error';
+      if (state.kind === 'cook' && !state.showCookForm) render();
+    });
+  }
+
+  function cookCard(c) {
+    var li = h('li', { 'class': 'card' });
+    var main = h('div', { style: 'min-width:0' });
+    main.appendChild(h('h3', { text: c.pseudo }));
+    main.appendChild(h('p', { 'class': 'meta', text: c.dishes }));
+    if (c.about) main.appendChild(h('p', { 'class': 'small', text: c.about }));
+    if (c.slots) main.appendChild(h('p', { 'class': 'small', text: 'Disponible : ' + c.slots }));
+    main.appendChild(h('p', { 'class': 'small', text: 'Contact : ' + c.contact }));
+    li.appendChild(main);
+    li.appendChild(h('div', { 'class': 'dist' }, [
+      h('strong', { text: '≈ ' + fmtDist(c.dist) }),
+      h('span', { text: 'position approximative' })
+    ]));
+    var contact = c.contact.trim();
+    if (PHONE_RE.test(contact)) {
+      li.appendChild(h('div', { 'class': 'actions' }, [
+        h('a', { 'class': 'act go', href: 'tel:' + contact.replace(/[^+\d]/g, ''), text: 'Appeler' })
+      ]));
+    } else if (EMAIL_RE.test(contact)) {
+      li.appendChild(h('div', { 'class': 'actions' }, [
+        h('a', { 'class': 'act go', href: 'mailto:' + contact, text: 'Écrire' })
+      ]));
+    }
+    return li;
+  }
+
+  function field(id, label, attrs, tag) {
+    var base = { id: id, name: id };
+    Object.keys(attrs || {}).forEach(function (k) { base[k] = attrs[k]; });
+    return h('div', { 'class': 'field' }, [h('label', { 'for': id, text: label }), h(tag || 'input', base)]);
+  }
+
+  function cookForm() {
+    var form = h('form', { 'class': 'cookform', autocomplete: 'off' });
+    form.appendChild(field('cookPseudo', 'Votre prénom ou pseudo', { type: 'text', maxlength: '40', required: 'required' }));
+    form.appendChild(field('cookDishes', 'Ce que vous cuisinez', { type: 'text', maxlength: '120', required: 'required', placeholder: 'Couscous, tajine, pâtisseries…' }));
+    form.appendChild(field('cookAbout', 'Quelques mots sur votre cuisine (facultatif)', { maxlength: '300', rows: '3' }, 'textarea'));
+    form.appendChild(field('cookSlots', 'Quand êtes-vous disponible ? (facultatif)', { type: 'text', maxlength: '80', placeholder: 'Vendredi et samedi soir' }));
+    form.appendChild(field('cookContact', 'Téléphone ou e-mail', { type: 'text', maxlength: '80', required: 'required' }));
+    var ok = h('input', { type: 'checkbox', id: 'cookOk', required: 'required' });
+    form.appendChild(h('label', { 'class': 'check', 'for': 'cookOk' }, [ok,
+      h('span', { text: 'J’accepte que ma fiche, mon contact et ma position approximative (à environ 500 m) soient visibles par les autres utilisateurs.' })]));
+    var msg = h('p', { 'class': 'small', role: 'status' });
+    var btn = h('button', { 'class': 'primary', type: 'submit', text: 'Envoyer ma fiche' });
+    form.appendChild(btn);
+    form.appendChild(msg);
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var v = function (id) { return (form.elements[id].value || '').trim(); };
+      var contact = v('cookContact');
+      if (!PHONE_RE.test(contact) && !EMAIL_RE.test(contact)) {
+        msg.className = 'small err'; msg.textContent = 'Indiquez un numéro de téléphone ou une adresse e-mail valide.'; return;
+      }
+      var body = {
+        pseudo: v('cookPseudo'), dishes: v('cookDishes'), about: v('cookAbout'), slots: v('cookSlots'),
+        contact: contact, lat: roundGrid(state.pos.lat), lon: roundGrid(state.pos.lon)
+      };
+      btn.disabled = true; msg.className = 'small'; msg.textContent = 'Envoi en cours…';
+      fetchWithTimeout(cooksBase(), {
+        method: 'POST',
+        headers: cookHeaders({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+        body: JSON.stringify(body)
+      }, 15000).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        state.showCookForm = false;
+        state.cookMsg = 'Merci ! Votre fiche sera visible après validation.';
+        render();
+      }).catch(function () {
+        btn.disabled = false; msg.className = 'small err';
+        msg.textContent = 'L’envoi a échoué. Vérifiez votre connexion et réessayez.';
+      });
+    });
+    return h('li', { 'class': 'state' }, [form]);
+  }
+
+  function renderCooks() {
+    if (!cooksReady()) {
+      elList.appendChild(stateBox([h('p', { text: 'Les cuisiniers du coin ne sont pas encore activés sur cette application.' })]));
+      return;
+    }
+    if (!state.pos) {
+      elList.appendChild(stateBox([h('p', { text: 'Touchez « Autour de moi » ou saisissez une adresse pour voir les particuliers qui cuisinent près de vous.' })]));
+      return;
+    }
+    var toggle = h('button', { 'class': 'act go', type: 'button', text: state.showCookForm ? 'Fermer le formulaire' : 'Je cuisine chez moi, je m’inscris' });
+    toggle.addEventListener('click', function () {
+      state.showCookForm = !state.showCookForm; state.cookMsg = ''; render();
+    });
+    var head = [h('p', { text: 'Des particuliers qui cuisinent chez eux et proposent leurs plats près de chez vous.' })];
+    if (state.cookMsg) head.push(h('p', { 'class': 'small', text: state.cookMsg }));
+    head.push(toggle);
+    elList.appendChild(stateBox(head));
+    if (state.showCookForm) { elList.appendChild(cookForm()); return; }
+
+    if (state.cooksPhase === 'loading' || state.cooksPhase === 'idle') {
+      for (var s = 0; s < 3; s++) elList.appendChild(h('li', { 'class': 'skel', 'aria-hidden': 'true' }));
+      return;
+    }
+    if (state.cooksPhase === 'error') {
+      var retry = h('button', { type: 'button', text: 'Réessayer' });
+      retry.addEventListener('click', function () { loadCooks(); render(); });
+      elList.appendChild(stateBox([h('p', { 'class': 'err', text: 'Impossible de charger les cuisiniers. Réessayez dans un instant.' }), retry]));
+      return;
+    }
+    if (!state.cooks.length) {
+      elList.appendChild(stateBox([h('p', { text: 'Aucun cuisinier à moins de ' + fmtRadius(state.radius) + '. Élargissez le rayon, ou soyez le premier à vous inscrire.' })]));
+    } else {
+      elSummary.textContent = state.cooks.length + (state.cooks.length > 1 ? ' cuisiniers' : ' cuisinier') + ' dans un rayon de ' + fmtRadius(state.radius);
+      state.cooks.forEach(function (c) { elList.appendChild(cookCard(c)); });
+    }
+    elList.appendChild(h('li', { 'class': 'state' }, [h('p', { 'class': 'small', text: 'Cuisine faite maison par des particuliers : demandez les ingrédients et les allergènes avant de commander. Les fiches sont validées avant publication, pas les plats.' })]));
+  }
+
+  /* ---------- initialisation ---------- */
+  function buildChips() {
+    var rc = $('radiusChips'), kc = $('kindChips');
+    RADII.forEach(function (r) {
+      var b = h('button', { 'class': 'chip', type: 'button', 'data-r': String(r[0]), 'aria-pressed': 'false', text: r[1] });
+      b.addEventListener('click', function () {
+        if (state.radius === r[0]) return;
+        state.radius = r[0];
+        if (state.pos) load(); else render();
+      });
+      rc.appendChild(b);
+    });
+    KINDS.forEach(function (k) {
+      var b = h('button', { 'class': 'chip', type: 'button', 'data-k': k[0], 'aria-pressed': 'false', text: k[1] });
+      b.addEventListener('click', function () { state.kind = k[0]; render(); });
+      kc.appendChild(b);
+    });
+  }
+
+  btnLocate.addEventListener('click', locate);
+  $('searchForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    searchAddress($('q').value);
+  });
+
+  buildChips();
+  render();
+
+  // Si la permission est déjà accordée, on localise sans attendre un appui.
+  try {
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then(function (p) {
+        if (p.state === 'granted') locate();
+      }).catch(function () {});
+    }
+  } catch (e) { /* ignoré */ }
+})();
+</script>
+</body>
+</html>
